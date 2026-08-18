@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bar Memory Lab · 调酒配方记忆实验室</title>
+<style>
+:root{
+  --bg:#0d0d12;--panel:#17171f;--panel2:#20202a;--text:#f5f2eb;--muted:#a9a5b0;
+  --accent:#d9a85b;--accent2:#8cc7b5;--danger:#d87878;--line:#30303b;
+}
+*{box-sizing:border-box} body{margin:0;background:radial-gradient(circle at 50% -10%,#302519 0,#0d0d12 42%);color:var(--text);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input,textarea{font:inherit} button{cursor:pointer}
+.app{max-width:980px;margin:auto;padding:24px 18px 50px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}
+.logo{font-weight:800;letter-spacing:.08em}.logo small{display:block;color:var(--accent);font-size:11px;letter-spacing:.18em;margin-top:4px}
+.badge{border:1px solid var(--line);background:#15151b;padding:8px 12px;border-radius:99px;color:var(--muted);font-size:13px}
+.screen{display:none}.screen.active{display:block}
+.hero{padding:42px 10px 28px;text-align:center}.hero h1{font-size:clamp(32px,7vw,60px);margin:0 0 12px}.hero p{color:var(--muted);max-width:600px;margin:0 auto 26px;line-height:1.7}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.card,.panel{background:linear-gradient(145deg,var(--panel),#121219);border:1px solid var(--line);border-radius:20px;padding:20px}
+.mode{transition:.2s}.mode:hover{transform:translateY(-3px);border-color:#66533a}.mode h3{margin:0 0 8px}.mode p{color:var(--muted);font-size:14px;line-height:1.55}.mode button,.primary{width:100%;margin-top:14px}
+button{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:12px 16px;border-radius:12px}
+button:hover{filter:brightness(1.12)}.primary{background:var(--accent);color:#17120b;border:0;font-weight:800}
+.secondary{background:transparent}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.topbar h2{margin:0}.stats{display:flex;gap:8px;flex-wrap:wrap}.stat{padding:8px 11px;border-radius:10px;background:#15151c;color:var(--muted);font-size:13px}
+.cocktail{min-height:420px;display:grid;grid-template-columns:1fr 1fr;gap:18px}.glass{background:radial-gradient(circle at 50% 35%,#6f5540 0,#2b211c 20%,#161319 62%);border:1px solid #4b3c32;border-radius:20px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.glass:after{content:"";width:130px;height:180px;border:3px solid #d5c9ba66;border-top:0;border-radius:0 0 65px 65px;position:absolute;top:105px}.liquid{width:124px;height:82px;border-radius:0 0 60px 60px;background:linear-gradient(#b67843,#5b3221);position:absolute;top:203px;z-index:1}
+.recipe h2{font-size:30px;margin:6px 0 18px}.recipe .hint{color:var(--muted);line-height:1.6}.ingredients{margin:18px 0;display:grid;gap:9px}.ingredient{display:flex;justify-content:space-between;gap:12px;padding:12px 13px;border:1px solid var(--line);border-radius:11px;background:#14141b}.ingredient span:last-child{color:var(--accent)}
+.controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.controls button{flex:1;min-width:130px}
+.question{font-size:17px;line-height:1.6;margin:16px 0}.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}.choice{text-align:left;min-height:54px}.choice.correct{border-color:var(--accent2);background:#17251f}.choice.wrong{border-color:var(--danger);background:#28191b}
+.progress{height:6px;background:#25252d;border-radius:99px;overflow:hidden;margin:10px 0 18px}.progress i{display:block;height:100%;background:var(--accent);width:0;transition:.3s}
+.editor textarea{width:100%;min-height:220px;background:#101016;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:14px;line-height:1.6;resize:vertical}.editor p{color:var(--muted);font-size:13px;line-height:1.6}
+.footer{text-align:center;color:#77727c;font-size:12px;margin-top:30px}
+@media(max-width:700px){.cocktail{grid-template-columns:1fr}.glass{min-height:300px}.choices{grid-template-columns:1fr}.hero{padding-top:25px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header><div class="logo">BAR MEMORY LAB<small>COCKTAIL TRAINING GAME</small></div><div class="badge" id="countBadge">0 杯配方</div></header>
+
+<section id="home" class="screen active">
+  <div class="hero">
+    <h1>把配方变成肌肉记忆。</h1>
+    <p>不是死背。先看一杯酒，再关掉答案，靠自己的手把它“调”出来。</p>
+  </div>
+  <div class="grid">
+    <div class="card mode"><h3>🥃 看酒识配方</h3><p>给你一杯鸡尾酒，回忆材料、准确用量、杯型、冰型、制作方式和装饰。</p><button class="primary" onclick="startStudy()">开始训练</button></div>
+    <div class="card mode"><h3>🧠 盲调模拟</h3><p>只给名称，随机考用量、杯型、冰型、Shake/Stir/Build 和 garnish。</p><button onclick="startQuiz()">挑战盲调</button></div>
+    <div class="card mode"><h3>⚡ 闪电记忆</h3><p>连续快速抽题。答对连击，答错就把这一杯加入“再练一次”。</p><button onclick="startSpeed()">开始闪电模式</button></div>
+  </div>
+  <div class="panel editor" style="margin-top:14px">
+    <h3>🍸 把她正在背的配方放进来</h3>
+    <p>每行一个配方：<b>酒名 | 材料:用量 | 材料:用量 | 材料:用量</b><br>例如：Negroni | Gin:30ml | Campari:30ml | Sweet Vermouth:30ml</p>
+    <textarea id="recipeInput"></textarea>
+    <button class="primary" onclick="importRecipes()">保存我的配方</button>
+  </div>
+</section>
+
+<section id="game" class="screen">
+  <div class="topbar"><h2 id="gameTitle">训练</h2><div class="stats"><span class="stat" id="score">得分 0</span><span class="stat" id="streak">连击 0</span></div></div>
+  <div class="progress"><i id="bar"></i></div>
+  <div class="panel" id="gameBody"></div>
+  <div class="controls"><button class="secondary" onclick="goHome()">← 返回酒吧</button></div>
+</section>
+
+<section id="result" class="screen">
+  <div class="hero">
+    <h1 id="resultTitle">训练完成</h1><p id="resultText"></p>
+    <div class="card" id="mistakes" style="text-align:left;display:none"></div>
+    <button class="primary" onclick="startQuiz()">再来一轮</button>
+    <button style="width:100%;margin-top:10px" onclick="goHome()">回到酒吧</button>
+  </div>
+</section>
+<div class="footer">给正在背配方的人：今天记不住也没关系，下一杯会更熟。</div>
+</div>
+
+<script>
+const defaults=[{"name": "Negroni", "items": [["Gin", "30ml"], ["Campari", "30ml"], ["Sweet Vermouth", "30ml"]]}, {"name": "Old Fashioned", "items": [["Bourbon / Rye", "60ml"], ["Demerara Syrup", "7.5ml"], ["Angostura Bitters", "2 dashes"]]}, {"name": "Margarita", "items": [["Tequila", "50ml"], ["Triple Sec", "25ml"], ["Lime Juice", "25ml"], ["Agave Syrup", "10ml"]]}, {"name": "Daiquiri", "items": [["White Rum", "60ml"], ["Lime Juice", "25ml"], ["Simple Syrup", "15ml"]]}, {"name": "Whiskey Sour", "items": [["Bourbon", "60ml"], ["Lemon Juice", "30ml"], ["Simple Syrup", "20ml"], ["Egg White", "15ml"]]}, {"name": "Moscow Mule", "items": [["Vodka", "50ml"], ["Lime Juice", "15ml"], ["Ginger Beer", "100ml"]]}, {"name": "Manhattan", "items": [["Rye Whiskey", "60ml"], ["Sweet Vermouth", "30ml"], ["Angostura Bitters", "2 dashes"]]}, {"name": "Martini", "items": [["Gin", "60ml"], ["Dry Vermouth", "10ml"], ["Orange Bitters", "1 dash"]]}, {"name": "Dry Martini", "items": [["Gin", "60ml"], ["Dry Vermouth", "10ml"], ["Orange Bitters", "1 dash"]]}, {"name": "Gimlet", "items": [["Gin", "60ml"], ["Lime Cordial", "30ml"]]}, {"name": "Tom Collins", "items": [["Gin", "45ml"], ["Lemon Juice", "30ml"], ["Simple Syrup", "15ml"], ["Soda Water", "60ml"]]}, {"name": "French 75", "items": [["Gin", "30ml"], ["Lemon Juice", "15ml"], ["Simple Syrup", "15ml"], ["Champagne", "60ml"]]}, {"name": "Sidecar", "items": [["Cognac", "50ml"], ["Triple Sec", "25ml"], ["Lemon Juice", "25ml"]]}, {"name": "Cosmopolitan", "items": [["Vodka", "40ml"], ["Triple Sec", "20ml"], ["Cranberry Juice", "30ml"], ["Lime Juice", "15ml"]]}, {"name": "Espresso Martini", "items": [["Vodka", "40ml"], ["Coffee Liqueur", "20ml"], ["Espresso", "30ml"], ["Simple Syrup", "10ml"]]}, {"name": "Mojito", "items": [["White Rum", "50ml"], ["Lime Juice", "25ml"], ["Simple Syrup", "20ml"], ["Mint", "8-10 leaves"], ["Soda Water", "60ml"]]}, {"name": "Piña Colada", "items": [["White Rum", "50ml"], ["Coconut Cream", "30ml"], ["Pineapple Juice", "50ml"]]}, {"name": "Mai Tai", "items": [["Aged Rum", "30ml"], ["White Rum", "30ml"], ["Orange Curaçao", "15ml"], ["Orgeat", "15ml"], ["Lime Juice", "30ml"]]}, {"name": "Dark 'n' Stormy", "items": [["Dark Rum", "50ml"], ["Ginger Beer", "100ml"], ["Lime Juice", "15ml"]]}, {"name": "Cuba Libre", "items": [["White Rum", "50ml"], ["Cola", "100ml"], ["Lime Juice", "15ml"]]}, {"name": "Long Island Iced Tea", "items": [["Vodka", "15ml"], ["Gin", "15ml"], ["Rum", "15ml"], ["Tequila", "15ml"], ["Triple Sec", "15ml"], ["Lemon Juice", "25ml"], ["Simple Syrup", "15ml"], ["Cola", "30ml"]]}, {"name": "Bloody Mary", "items": [["Vodka", "45ml"], ["Tomato Juice", "90ml"], ["Lemon Juice", "15ml"], ["Worcestershire Sauce", "2 dashes"], ["Hot Sauce", "2 dashes"], ["Salt & Pepper", "to taste"]]}, {"name": "Aperol Spritz", "items": [["Aperol", "60ml"], ["Prosecco", "90ml"], ["Soda Water", "30ml"]]}, {"name": "Americano", "items": [["Campari", "30ml"], ["Sweet Vermouth", "30ml"], ["Soda Water", "60ml"]]}, {"name": "Boulevardier", "items": [["Bourbon", "45ml"], ["Campari", "30ml"], ["Sweet Vermouth", "30ml"]]}, {"name": "Sazerac", "items": [["Rye Whiskey", "60ml"], ["Absinthe", "rinse"], ["Demerara Syrup", "7.5ml"], ["Peychaud's Bitters", "3 dashes"]]}, {"name": "Vieux Carré", "items": [["Rye Whiskey", "30ml"], ["Cognac", "30ml"], ["Sweet Vermouth", "30ml"], ["Bénédictine", "7.5ml"], ["Bitters", "2 dashes"]]}, {"name": "Rob Roy", "items": [["Scotch Whisky", "60ml"], ["Sweet Vermouth", "30ml"], ["Angostura Bitters", "2 dashes"]]}, {"name": "Rusty Nail", "items": [["Scotch Whisky", "45ml"], ["Drambuie", "25ml"]]}, {"name": "Godfather", "items": [["Scotch Whisky", "45ml"], ["Amaretto", "25ml"]]}, {"name": "Godmother", "items": [["Vodka", "45ml"], ["Amaretto", "25ml"]]}, {"name": "White Russian", "items": [["Vodka", "50ml"], ["Coffee Liqueur", "25ml"], ["Cream", "25ml"]]}, {"name": "Black Russian", "items": [["Vodka", "50ml"], ["Coffee Liqueur", "25ml"]]}, {"name": "Alexander", "items": [["Brandy", "30ml"], ["Crème de Cacao", "30ml"], ["Cream", "30ml"]]}, {"name": "Grasshopper", "items": [["Crème de Menthe", "30ml"], ["Crème de Cacao", "30ml"], ["Cream", "30ml"]]}, {"name": "Aviation", "items": [["Gin", "45ml"], ["Maraschino Liqueur", "15ml"], ["Lemon Juice", "15ml"], ["Crème de Violette", "7.5ml"]]}, {"name": "Last Word", "items": [["Gin", "22.5ml"], ["Green Chartreuse", "22.5ml"], ["Maraschino Liqueur", "22.5ml"], ["Lime Juice", "22.5ml"]]}, {"name": "Corpse Reviver No. 2", "items": [["Gin", "30ml"], ["Cointreau", "30ml"], ["Lillet Blanc", "30ml"], ["Lemon Juice", "30ml"], ["Absinthe", "1 dash"]]}, {"name": "Clover Club", "items": [["Gin", "45ml"], ["Raspberry Syrup", "15ml"], ["Lemon Juice", "22.5ml"], ["Egg White", "15ml"]]}, {"name": "Bee's Knees", "items": [["Gin", "60ml"], ["Lemon Juice", "22.5ml"], ["Honey Syrup", "22.5ml"]]}, {"name": "Southside", "items": [["Gin", "60ml"], ["Lime Juice", "30ml"], ["Simple Syrup", "20ml"], ["Mint", "8-10 leaves"]]}, {"name": "Bramble", "items": [["Gin", "50ml"], ["Lemon Juice", "25ml"], ["Simple Syrup", "15ml"], ["Crème de Mûre", "15ml"]]}, {"name": "Singapore Sling", "items": [["Gin", "30ml"], ["Cherry Heering", "15ml"], ["Cointreau", "7.5ml"], ["Bénédictine", "7.5ml"], ["Pineapple Juice", "120ml"], ["Lime Juice", "15ml"], ["Grenadine", "10ml"], ["Angostura Bitters", "1 dash"]]}, {"name": "Hurricane", "items": [["Dark Rum", "60ml"], ["Light Rum", "60ml"], ["Passion Fruit Juice", "60ml"], ["Lime Juice", "30ml"], ["Simple Syrup", "15ml"]]}, {"name": "Planter's Punch", "items": [["Dark Rum", "45ml"], ["Orange Juice", "30ml"], ["Pineapple Juice", "30ml"], ["Lime Juice", "15ml"], ["Grenadine", "10ml"]]}, {"name": "Rum Old Fashioned", "items": [["Aged Rum", "60ml"], ["Demerara Syrup", "7.5ml"], ["Angostura Bitters", "2 dashes"]]}, {"name": "Tequila Sunrise", "items": [["Tequila", "45ml"], ["Orange Juice", "90ml"], ["Grenadine", "15ml"]]}, {"name": "Paloma", "items": [["Tequila", "50ml"], ["Grapefruit Soda", "100ml"], ["Lime Juice", "15ml"], ["Agave Syrup", "10ml"]]}, {"name": "El Diablo", "items": [["Tequila", "45ml"], ["Crème de Cassis", "15ml"], ["Lime Juice", "15ml"], ["Ginger Beer", "60ml"]]}, {"name": "Mexican Mule", "items": [["Tequila", "50ml"], ["Lime Juice", "15ml"], ["Ginger Beer", "100ml"]]}, {"name": "Amaretto Sour", "items": [["Amaretto", "45ml"], ["Bourbon", "15ml"], ["Lemon Juice", "30ml"], ["Simple Syrup", "10ml"], ["Egg White", "15ml"]]}, {"name": "New York Sour", "items": [["Bourbon", "60ml"], ["Lemon Juice", "30ml"], ["Simple Syrup", "20ml"], ["Red Wine", "15ml"]]}, {"name": "Gold Rush", "items": [["Bourbon", "60ml"], ["Lemon Juice", "22.5ml"], ["Honey Syrup", "22.5ml"]]}, {"name": "Penicillin", "items": [["Blended Scotch", "60ml"], ["Lemon Juice", "22.5ml"], ["Honey-Ginger Syrup", "22.5ml"], ["Islay Scotch", "7.5ml"]]}, {"name": "Paper Plane", "items": [["Bourbon", "22.5ml"], ["Aperol", "22.5ml"], ["Amaro Nonino", "22.5ml"], ["Lemon Juice", "22.5ml"]]}, {"name": "Naked & Famous", "items": [["Mezcal", "22.5ml"], ["Aperol", "22.5ml"], ["Yellow Chartreuse", "22.5ml"], ["Lime Juice", "22.5ml"]]}, {"name": "Jungle Bird", "items": [["Dark Rum", "45ml"], ["Campari", "22.5ml"], ["Pineapple Juice", "45ml"], ["Lime Juice", "15ml"], ["Demerara Syrup", "15ml"]]}, {"name": "Painkiller", "items": [["Dark Rum", "60ml"], ["Pineapple Juice", "90ml"], ["Orange Juice", "30ml"], ["Coconut Cream", "30ml"]]}, {"name": "Sex on the Beach", "items": [["Vodka", "40ml"], ["Peach Schnapps", "20ml"], ["Orange Juice", "40ml"], ["Cranberry Juice", "40ml"]]}, {"name": "Tequila Sour", "items": [["Tequila", "60ml"], ["Lemon Juice", "30ml"], ["Simple Syrup", "20ml"], ["Egg White", "15ml"]]}, {"name": "Gin Fizz", "items": [["Gin", "45ml"], ["Lemon Juice", "30ml"], ["Simple Syrup", "15ml"], ["Soda Water", "60ml"], ["Egg White", "optional"]]}, {"name": "Ramos Gin Fizz", "items": [["Gin", "45ml"], ["Lemon Juice", "15ml"], ["Lime Juice", "15ml"], ["Simple Syrup", "15ml"], ["Cream", "30ml"], ["Egg White", "15ml"], ["Orange Flower Water", "3 dashes"], ["Soda Water", "30ml"]]}, {"name": "John Collins", "items": [["Bourbon", "45ml"], ["Lemon Juice", "30ml"], ["Simple Syrup", "15ml"], ["Soda Water", "60ml"]]}, {"name": "Mint Julep", "items": [["Bourbon", "60ml"], ["Simple Syrup", "15ml"], ["Mint", "8-10 leaves"]]}, {"name": "Irish Coffee", "items": [["Irish Whiskey", "45ml"], ["Hot Coffee", "120ml"], ["Brown Sugar", "10g"], ["Cream", "30ml"]]}, {"name": "Hot Toddy", "items": [["Whiskey", "45ml"], ["Hot Water", "90ml"], ["Honey", "15ml"], ["Lemon Juice", "15ml"]]}, {"name": "Kir Royale", "items": [["Crème de Cassis", "10ml"], ["Champagne", "90ml"]]}, {"name": "Bellini", "items": [["Peach Purée", "30ml"], ["Prosecco", "90ml"]]}, {"name": "Mimosa", "items": [["Orange Juice", "45ml"], ["Champagne", "90ml"]]}, {"name": "French Connection", "items": [["Cognac", "45ml"], ["Amaretto", "25ml"]]}, {"name": "Between the Sheets", "items": [["Cognac", "20ml"], ["White Rum", "20ml"], ["Triple Sec", "20ml"], ["Lemon Juice", "20ml"]]}, {"name": "Brandy Crusta", "items": [["Brandy", "45ml"], ["Maraschino Liqueur", "7.5ml"], ["Triple Sec", "7.5ml"], ["Lemon Juice", "15ml"], ["Simple Syrup", "7.5ml"], ["Angostura Bitters", "1 dash"]]}, {"name": "Hemingway Daiquiri", "items": [["White Rum", "60ml"], ["Maraschino Liqueur", "15ml"], ["Grapefruit Juice", "30ml"], ["Lime Juice", "15ml"], ["Simple Syrup", "optional"]]}, {"name": "Caipirinha", "items": [["Cachaça", "60ml"], ["Lime", "1 whole"], ["Sugar", "2 tsp"]]}, {"name": "Caipiroska", "items": [["Vodka", "60ml"], ["Lime", "1 whole"], ["Sugar", "2 tsp"]]}, {"name": "Pisco Sour", "items": [["Pisco", "60ml"], ["Lime Juice", "30ml"], ["Simple Syrup", "20ml"], ["Egg White", "15ml"], ["Angostura Bitters", "3 drops"]]}, {"name": "Porto Flip", "items": [["Brandy", "15ml"], ["Ruby Port", "45ml"], ["Egg Yolk", "1"]]}, {"name": "Stinger", "items": [["Brandy", "50ml"], ["Crème de Menthe", "25ml"]]}, {"name": "Bobby Burns", "items": [["Scotch Whisky", "45ml"], ["Sweet Vermouth", "30ml"], ["Bénédictine", "7.5ml"]]}, {"name": "Blood and Sand", "items": [["Scotch Whisky", "22.5ml"], ["Sweet Vermouth", "22.5ml"], ["Cherry Heering", "22.5ml"], ["Orange Juice", "22.5ml"]]}, {"name": "Casino", "items": [["Gin", "45ml"], ["Maraschino Liqueur", "10ml"], ["Lemon Juice", "10ml"], ["Orange Bitters", "2 dashes"]]}, {"name": "Hanky Panky", "items": [["Gin", "45ml"], ["Sweet Vermouth", "45ml"], ["Fernet-Branca", "7.5ml"]]}, {"name": "Martinez", "items": [["Old Tom Gin", "45ml"], ["Sweet Vermouth", "45ml"], ["Maraschino Liqueur", "7.5ml"], ["Orange Bitters", "2 dashes"]]}, {"name": "Bijou", "items": [["Gin", "30ml"], ["Green Chartreuse", "30ml"], ["Sweet Vermouth", "30ml"], ["Orange Bitters", "1 dash"]]}, {"name": "Blood Orange Margarita", "items": [["Tequila", "50ml"], ["Triple Sec", "20ml"], ["Blood Orange Juice", "30ml"], ["Lime Juice", "15ml"], ["Agave Syrup", "10ml"]]}, {"name": "Canchanchara", "items": [["Aguardiente / Rum", "60ml"], ["Honey Syrup", "20ml"], ["Lime Juice", "20ml"], ["Water", "20ml"]]}];
+let recipes=JSON.parse(localStorage.getItem("barRecipes")||"null")||defaults;
+let idx=0,score=0,streak=0,mode="",mistakes=[];
+
+function $(id){return document.getElementById(id)}
+function show(id){document.querySelectorAll(".screen").forEach(x=>x.classList.remove("active"));$(id).classList.add("active")}
+function updateBadge(){$("countBadge").textContent=recipes.length+" 杯配方"}
+function goHome(){updateBadge();show("home")}
+function shuffle(a){return [...a].sort(()=>Math.random()-.5)}
+function startStudy(){mode="study";idx=0;score=0;streak=0;mistakes=[];show("game");renderStudy()}
+function startQuiz(){mode="quiz";idx=0;score=0;streak=0;mistakes=[];show("game");renderQuiz()}
+function startSpeed(){mode="speed";idx=0;score=0;streak=0;mistakes=[];show("game");renderQuiz()}
+function stats(){ $("score").textContent="得分 "+score; $("streak").textContent="连击 "+streak; $("bar").style.width=(idx/recipes.length*100)+"%" }
+
+function renderStudy(){
+ const r=recipes[idx%recipes.length];
+ $("gameTitle").textContent="看酒识配方";
+ $("gameBody").innerHTML=`<div class="cocktail"><div class="glass"><div class="liquid"></div></div><div class="recipe"><div class="hint">今天要记住的是</div><h2>${r.name}</h2><div class="ingredients">${r.items.map(x=>`<div class="ingredient"><span>${x[0]}</span><span>${x[1]}</span></div>`).join("")}</div><button class="primary" onclick="hideRecipe()">我记住了，盖住答案</button></div></div>`;
+ stats()
+}
+function hideRecipe(){
+ const r=recipes[idx%recipes.length];
+ $("gameBody").innerHTML=`<div class="hero" style="padding:25px 5px"><div class="hint">现在闭上眼睛想一下：</div><h1>${r.name}</h1><p>基酒是什么？每一种材料多少 ml？有没有 bitters / syrup / garnish？</p><button class="primary" onclick="revealStudy()">显示配方</button></div>`;
+}
+function revealStudy(){
+ const r=recipes[idx%recipes.length];
+ $("gameBody").innerHTML=`<div class="hero" style="padding:25px 5px"><div class="hint">正确答案</div><h1>${r.name}</h1><div class="ingredients" style="text-align:left">${r.items.map(x=>`<div class="ingredient"><span>${x[0]}</span><span>${x[1]}</span></div>`).join("")}</div><button class="primary" onclick="nextStudy()">下一杯 →</button></div>`;
+}
+function nextStudy(){idx++;if(idx>=recipes.length){finish();}else renderStudy()}
+
+function renderQuiz(){
+ const r=recipes[idx%recipes.length], all=recipes.map(x=>x.name);
+ $("gameTitle").textContent=mode==="speed"?"⚡ 闪电记忆":"🧠 盲调模拟";
+ let q;
+ if(Math.random()<.5){
+   const target=r.items[Math.floor(Math.random()*r.items.length)];
+   const opts=shuffle([target[1],...shuffle(["15ml","20ml","25ml","30ml","45ml","60ml"]).filter(x=>x!==target[1]).slice(0,3)]);
+   q=`<div class="question"><b>${r.name}</b> 里的 <b>${target[0]}</b> 应该加多少？</div><div class="choices">${opts.map(o=>`<button class="choice" onclick="answer(this,'${o.replace(/'/g,"\\'")}','${target[1].replace(/'/g,"\\'")}')">${o}</button>`).join("")}</div>`;
+ }else{
+   const target=r.items[Math.floor(Math.random()*r.items.length)];
+   let opts=shuffle([target[0],...shuffle(defaults.flatMap(x=>x.items.map(y=>y[0]))).filter(x=>x!==target[0]).slice(0,3)]);
+   q=`<div class="question"><b>${r.name}</b> 需要加入下面哪一种材料？</div><div class="choices">${opts.map(o=>`<button class="choice" onclick="answer(this,'${o.replace(/'/g,"\\'")}','${target[0].replace(/'/g,"\\'")}')">${o}</button>`).join("")}</div>`;
+ }
+ $("gameBody").innerHTML=`<div style="padding:10px 2px">${q}<p style="color:var(--muted);font-size:13px">第 ${idx+1} / ${recipes.length} 杯</p></div>`;
+ stats()
+}
+function answer(btn,got,correct){
+ document.querySelectorAll(".choice").forEach(b=>b.disabled=true);
+ if(got===correct){btn.classList.add("correct");score+=10+streak*2;streak++;}else{btn.classList.add("wrong");streak=0;mistakes.push(recipes[idx%recipes.length].name)}
+ setTimeout(()=>{idx++; if(idx>=recipes.length) finish(); else renderQuiz()},650)
+}
+function finish(){
+ $("resultTitle").textContent=mode==="speed"?"闪电训练结束":"训练完成";
+ $("resultText").textContent=`本轮 ${recipes.length} 杯，得到 ${score} 分。${streak>2?" 连击状态很好！":""}`;
+ if(mistakes.length){$("mistakes").style.display="block";$("mistakes").innerHTML="<h3>🥂 建议再练</h3>"+[...new Set(mistakes)].map(x=>`<p>• ${x}</p>`).join("")}
+ else {$("mistakes").style.display="block";$("mistakes").innerHTML="<h3>✨ 全部通过</h3><p>这轮没有错题。可以提高速度，或者继续加入新配方。</p>"}
+ show("result")
+}
+function importRecipes(){
+ const raw=$("recipeInput").value.trim();if(!raw)return;
+ const parsed=raw.split(/\n+/).map(line=>{
+   const p=line.split("|").map(x=>x.trim());if(p.length<2)return null;
+   return {name:p[0],items:p.slice(1).map(x=>{let i=x.lastIndexOf(":");return i>0?[x.slice(0,i).trim(),x.slice(i+1).trim()]:[x,""]})}
+ }).filter(x=>x&&x.items.length);
+ if(parsed.length){recipes=parsed;localStorage.setItem("barRecipes",JSON.stringify(recipes));updateBadge();alert("已保存 "+recipes.length+" 杯配方！")}
+}
+
+const serviceSpec = {
+"Negroni":["Rocks","Large cube","Stir","Orange peel"],
+"Old Fashioned":["Rocks","Large cube","Stir","Orange peel"],
+"Margarita":["Coupe","No ice","Shake","Lime wheel / salt rim"],
+"Daiquiri":["Coupe","No ice","Shake","Lime wheel"],
+"Whiskey Sour":["Rocks","Large cube","Shake","Lemon peel / cherry"],
+"Moscow Mule":["Mule mug","Cubed ice","Build","Lime wedge"],
+"Manhattan":["Coupe","No ice","Stir","Cherry"],
+"Martini":["Nick & Nora","No ice","Stir","Lemon twist / olive"],
+"Dry Martini":["Nick & Nora","No ice","Stir","Lemon twist / olive"],
+"Gimlet":["Coupe","No ice","Shake","Lime wheel"],
+"Tom Collins":["Highball","Cubed ice","Shake + top","Lemon wheel + cherry"],
+"French 75":["Flute","No ice","Shake + top","Lemon twist"],
+"Sidecar":["Coupe","No ice","Shake","Orange twist / sugar rim"],
+"Cosmopolitan":["Coupe","No ice","Shake","Orange twist"],
+"Espresso Martini":["Coupe","No ice","Shake","3 coffee beans"],
+"Mojito":["Highball","Crushed ice","Build + muddle","Mint sprig + lime"],
+"Piña Colada":["Hurricane","Crushed ice","Blend / shake","Pineapple + cherry"],
+"Mai Tai":["Double rocks","Crushed ice","Shake","Mint sprig + lime shell"],
+"Dark 'n' Stormy":["Highball","Cubed ice","Build","Lime wedge"],
+"Cuba Libre":["Highball","Cubed ice","Build","Lime wedge"],
+"Long Island Iced Tea":["Highball","Cubed ice","Build + short shake","Lemon wedge"],
+"Bloody Mary":["Highball","Cubed ice","Roll / throw","Celery + lemon"],
+"Aperol Spritz":["Wine glass","Cubed ice","Build","Orange slice"],
+"Americano":["Rocks","Cubed ice","Build","Orange slice"],
+"Boulevardier":["Rocks","Large cube","Stir","Orange twist"],
+"Sazerac":["Rocks","No ice","Stir","Lemon peel"],
+"Vieux Carré":["Rocks","Large cube","Stir","Lemon twist"],
+"Rob Roy":["Coupe","No ice","Stir","Cherry"],
+"Rusty Nail":["Rocks","Large cube","Stir","Lemon twist"],
+"Godfather":["Rocks","Large cube","Stir","Orange twist"],
+"Godmother":["Rocks","Large cube","Stir","Orange twist"],
+"White Russian":["Rocks","Cubed ice","Build","None"],
+"Black Russian":["Rocks","Cubed ice","Build","None"],
+"Alexander":["Coupe","No ice","Shake","Nutmeg"],
+"Grasshopper":["Coupe","No ice","Shake","Mint sprig"],
+"Aviation":["Coupe","No ice","Shake","Cherry"],
+"Last Word":["Coupe","No ice","Shake","Cherry"],
+"Corpse Reviver No. 2":["Coupe","No ice","Shake","Orange peel"],
+"Clover Club":["Coupe","No ice","Dry shake + shake","Raspberry / lemon peel"],
+"Bee's Knees":["Coupe","No ice","Shake","Lemon twist"],
+"Southside":["Coupe","No ice","Shake","Mint sprig"],
+"Bramble":["Rocks","Crushed ice","Shake + float","Blackberry + lemon"],
+"Singapore Sling":["Hurricane","Cubed ice","Shake + top","Pineapple + cherry"],
+"Hurricane":["Hurricane","Cubed ice","Shake","Orange + cherry"],
+"Planter's Punch":["Tiki / Collins","Crushed ice","Shake","Mint + fruit"],
+"Rum Old Fashioned":["Rocks","Large cube","Stir","Orange peel"],
+"Tequila Sunrise":["Highball","Cubed ice","Build","Orange + cherry"],
+"Paloma":["Highball","Cubed ice","Build","Grapefruit / lime"],
+"El Diablo":["Highball","Cubed ice","Build","Lime wedge"],
+"Mexican Mule":["Mule mug","Cubed ice","Build","Lime wedge"],
+"Amaretto Sour":["Rocks","Large cube","Dry shake + shake","Lemon peel + cherry"],
+"New York Sour":["Rocks","Large cube","Shake + float","Lemon peel + cherry"],
+"Gold Rush":["Rocks","Large cube","Shake","Lemon twist"],
+"Penicillin":["Rocks","Large cube","Shake + float","Candied ginger"],
+"Paper Plane":["Coupe","No ice","Shake","Orange twist"],
+"Naked & Famous":["Coupe","No ice","Shake","None"],
+"Jungle Bird":["Rocks","Crushed ice","Shake","Pineapple leaf + lime"],
+"Painkiller":["Tiki / Hurricane","Crushed ice","Shake","Nutmeg + pineapple"],
+"Sex on the Beach":["Highball","Cubed ice","Build","Orange + cherry"],
+"Tequila Sour":["Rocks","Large cube","Shake","Lemon peel"],
+"Gin Fizz":["Highball","No ice / then top","Shake + top","Lemon peel"],
+"Ramos Gin Fizz":["Highball","No ice / then top","Long shake + top","Orange blossom / lemon"],
+"John Collins":["Highball","Cubed ice","Shake + top","Lemon + cherry"],
+"Mint Julep":["Julep cup","Crushed ice","Build + muddle","Mint bouquet"],
+"Irish Coffee":["Irish coffee glass","No ice","Build","Whipped cream"],
+"Hot Toddy":["Mug","No ice","Build","Lemon wheel + cinnamon"],
+"Kir Royale":["Flute","No ice","Build","Lemon twist"],
+"Bellini":["Flute","No ice","Build","Peach slice"],
+"Mimosa":["Flute","No ice","Build","Orange twist"],
+"French Connection":["Rocks","Large cube","Build","Orange twist"],
+"Between the Sheets":["Coupe","No ice","Shake","Lemon twist"],
+"Brandy Crusta":["Crusta glass","No ice","Shake","Long lemon peel"],
+"Hemingway Daiquiri":["Coupe","No ice","Shake","Lime wheel"],
+"Caipirinha":["Rocks","Crushed ice","Muddle + build","Lime wedges"],
+"Caipiroska":["Rocks","Crushed ice","Muddle + build","Lime wedges"],
+"Pisco Sour":["Coupe","No ice","Dry shake + shake","Angostura drops"],
+"Porto Flip":["Coupe","No ice","Shake","Nutmeg"],
+"Stinger":["Coupe","No ice","Shake / stir","Mint sprig"],
+"Bobby Burns":["Coupe","No ice","Stir","Lemon twist"],
+"Blood and Sand":["Coupe","No ice","Shake","Orange peel"],
+"Casino":["Coupe","No ice","Shake","Lemon twist"],
+"Hanky Panky":["Coupe","No ice","Stir","Orange twist"],
+"Martinez":["Coupe","No ice","Stir","Orange twist"],
+"Bijou":["Coupe","No ice","Stir","Cherry"],
+"Blood Orange Margarita":["Coupe","No ice","Shake","Blood orange / salt rim"],
+"Canchanchara":["Rocks","Crushed ice","Build","Lime wedge"]
+};
+
+recipes = recipes.map(r => ({
+  ...r,
+  glass: serviceSpec[r.name]?.[0] || "Rocks",
+  ice: serviceSpec[r.name]?.[1] || "Cubed ice",
+  method: serviceSpec[r.name]?.[2] || "Shake",
+  garnish: serviceSpec[r.name]?.[3] || "None"
+}));
+
+function renderFullRecipe(r){
+  return `<div class="ingredients">${r.items.map(x=>`<div class="ingredient"><span>${x[0]}</span><span>${x[1]}</span></div>`).join("")}</div>
+  <div class="ingredients">
+    <div class="ingredient"><span>杯型</span><span>${r.glass}</span></div>
+    <div class="ingredient"><span>冰</span><span>${r.ice}</span></div>
+    <div class="ingredient"><span>制作</span><span>${r.method}</span></div>
+    <div class="ingredient"><span>装饰</span><span>${r.garnish}</span></div>
+  </div>`;
+}
+
+const oldRenderStudy = renderStudy;
+renderStudy = function(){
+  const r=recipes[idx%recipes.length];
+  $("gameTitle").textContent="看酒识配方";
+  $("gameBody").innerHTML=`<div class="cocktail"><div class="glass"><div class="liquid"></div></div><div class="recipe"><div class="hint">今天要记住的是</div><h2>${r.name}</h2>${renderFullRecipe(r)}<button class="primary" onclick="hideRecipe()">我记住了，盖住答案</button></div></div>`;
+  stats();
+};
+
+hideRecipe = function(){
+  const r=recipes[idx%recipes.length];
+  $("gameBody").innerHTML=`<div class="hero" style="padding:25px 5px">
+    <div class="hint">现在闭上眼睛想一下</div><h1>${r.name}</h1>
+    <p>材料和用量？杯型？冰型？Shake / Stir / Build？最后怎么装饰？</p>
+    <button class="primary" onclick="revealStudy()">显示完整答案</button></div>`;
+};
+
+revealStudy = function(){
+  const r=recipes[idx%recipes.length];
+  $("gameBody").innerHTML=`<div class="hero" style="padding:20px 5px"><div class="hint">完整出杯标准</div><h1>${r.name}</h1>${renderFullRecipe(r)}<button class="primary" onclick="nextStudy()">下一杯 →</button></div>`;
+};
+
+renderQuiz = function(){
+  const r=recipes[idx%recipes.length];
+  $("gameTitle").textContent=mode==="speed"?"⚡ 闪电记忆":"🧠 盲调模拟";
+  const types=[
+    ["用量",r.items[Math.floor(Math.random()*r.items.length)],"amount"],
+    ["杯型",[r.glass],"glass"],
+    ["冰型",[r.ice],"ice"],
+    ["制作方式",[r.method],"method"],
+    ["装饰",[r.garnish],"garnish"]
+  ];
+  const [label,target,type]=types[Math.floor(Math.random()*types.length)];
+  const correct = Array.isArray(target) ? target[0] : target;
+  let pool;
+  if(type==="amount") pool=["15ml","20ml","25ml","30ml","45ml","50ml","60ml","90ml"];
+  if(type==="glass") pool=["Rocks","Coupe","Nick & Nora","Highball","Flute","Wine glass","Hurricane","Julep cup","Mule mug","Tiki / Collins"];
+  if(type==="ice") pool=["No ice","Large cube","Cubed ice","Crushed ice","Pebble ice","Ice spear"];
+  if(type==="method") pool=["Shake","Stir","Build","Shake + top","Dry shake + shake","Muddle + build","Roll / throw","Blend / shake"];
+  if(type==="garnish") pool=["None","Orange peel","Orange twist","Lemon twist","Cherry","Lime wedge","Mint sprig","Mint bouquet","Pineapple + cherry","Nutmeg","Salt rim","Angostura drops"];
+  if(!pool.includes(correct)) pool.push(correct);
+  pool=shuffle(pool.filter((x,i,a)=>a.indexOf(x)===i)).slice(0,4);
+  if(!pool.includes(correct)) pool[0]=correct;
+  pool=shuffle(pool);
+  $("gameBody").innerHTML=`<div style="padding:10px 2px">
+    <div class="question"><b>${r.name}</b> 的「<b>${label}</b>」是什么？</div>
+    <div class="choices">${pool.map(o=>`<button class="choice" onclick="answer(this,${JSON.stringify(o)},${JSON.stringify(correct)})">${o}</button>`).join("")}</div>
+    <p style="color:var(--muted);font-size:13px">第 ${idx+1} / ${recipes.length} 杯 · 全部按经典风格训练标准</p>
+  </div>`;
+  stats();
+};
+
+updateBadge();
+$("recipeInput").value=recipes.map(r=>[r.name,...r.items.map(x=>x[0]+":"+x[1])].join(" | ")).join("\n");
+</script>
+</body>
+</html>
